@@ -58,12 +58,68 @@
   .hist{display:flex;justify-content:space-between;font-size:14px;padding:8px 0;border-bottom:1px solid var(--line);color:var(--dim)}
   .hist:last-child{border-bottom:0}
   .hist b{color:var(--txt)}
-  .timer{position:fixed;inset:0;background:rgba(10,14,39,.97);display:flex;flex-direction:column;
-    align-items:center;justify-content:center;z-index:50;padding:24px;text-align:center}
-  .timer .count{font-size:82px;font-weight:800;letter-spacing:-3px;font-variant-numeric:tabular-nums}
-  .timer .lbl{color:var(--dim);text-transform:uppercase;letter-spacing:2px;font-size:13px;margin-bottom:6px}
-  .next{color:var(--dim);margin:18px 0 26px;font-size:15px}
+  /* ---- écran de repos : bandeau timer en haut, carte au milieu, actions en bas ---- */
+  .timer{position:fixed;inset:0;background:rgba(10,14,39,.97);z-index:50;display:flex;flex-direction:column;
+    max-width:520px;margin:0 auto;
+    padding:calc(16px + env(safe-area-inset-top)) 16px calc(16px + env(safe-area-inset-bottom))}
+  .timer .lbl{color:var(--dim);text-transform:uppercase;letter-spacing:2px;font-size:12px;font-weight:700}
+  .t-top{display:flex;align-items:center;gap:14px;background:var(--card);border:1px solid var(--line);
+    border-radius:18px;padding:12px 16px;flex:0 0 auto}
+  .ring{position:relative;width:64px;height:64px;flex:0 0 auto}
+  .ring svg{transform:rotate(-90deg);display:block}
+  .ring .track{stroke:var(--card2)}
+  .ring .prog{stroke:var(--mc,var(--accent));transition:stroke-dashoffset .3s linear,stroke .3s}
+  .timer .count{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
+    font-size:17px;font-weight:800;font-variant-numeric:tabular-nums}
+  .next{color:var(--dim);font-size:13.5px;line-height:1.4;margin-top:3px}
   .next b{color:var(--txt)}
+  /* sans carte : le bandeau se centre et le compteur reprend de la place */
+  .timer.nocard .t-top{margin:auto;flex-direction:column;text-align:center;padding:28px 24px;gap:16px}
+  .timer.nocard .ring{width:150px;height:150px}
+  .timer.nocard .ring svg{width:150px;height:150px}
+  .timer.nocard .count{font-size:42px;letter-spacing:-1px}
+  .t-actions{flex:0 0 auto;padding-top:12px}
+  .t-actions button{width:100%}
+  .t-actions .btn-ghost{margin-top:8px}
+  /* ---- carte mentale ---- */
+  .mc-card{flex:1 1 auto;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;
+    background:var(--card);border:1px solid var(--line);border-radius:22px;padding:22px 18px 18px;
+    margin-top:12px;position:relative;animation:mcin .3s ease}
+  @keyframes mcin{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+  .mc-card::before{content:"";position:absolute;top:0;left:0;right:0;height:3px;background:var(--mc,var(--accent))}
+  .mc-tagrow{display:flex;align-items:center;gap:10px;margin-bottom:13px}
+  .mc-tag{font-size:11px;font-weight:800;letter-spacing:.12em;color:var(--mc,var(--accent));
+    border:1px solid var(--mc,var(--accent));border-radius:99px;padding:4px 10px;white-space:nowrap}
+  .mc-rtime{font-size:11px;color:var(--dim)}
+  .mc-title{font-size:19px;font-weight:800;letter-spacing:-.3px;line-height:1.25;margin-bottom:10px}
+  .mc-body{font-size:15px;line-height:1.55;color:#c7cef0}
+  .mc-body p{margin:0 0 11px}
+  .mc-body p:last-child{margin-bottom:0}
+  .mc-body strong{color:var(--txt);font-weight:700}
+  .mc-body em{font-style:italic}
+  .mc-more{margin-top:12px;width:100%;background:none;border:1px dashed var(--line);color:var(--dim);
+    border-radius:12px;padding:11px;font-size:13px;font-weight:600}
+  .mc-long{display:none;margin-top:12px}
+  .mc-long.open{display:block}
+  .mc-action{margin-top:15px;background:var(--card2);border-left:3px solid var(--mc,var(--accent));
+    border-radius:0 12px 12px 0;padding:11px 14px;font-size:13px;line-height:1.45;color:#dde3ee}
+  .mc-action b{display:block;font-size:10.5px;letter-spacing:.14em;color:var(--mc,var(--accent));margin-bottom:4px}
+  .mc-action p{margin:0 0 6px}
+  .mc-action p:last-child{margin-bottom:0}
+  .mc-vote{display:flex;align-items:center;gap:10px;margin-top:16px}
+  .mc-vote .q{font-size:12px;color:var(--dim);margin-right:auto}
+  .vbtn{background:var(--card2);border:1px solid var(--line);border-radius:12px;font-size:18px;padding:9px 16px}
+  .vbtn.on{background:var(--txt);border-color:var(--txt)}
+  /* ---- sélecteur de thème ---- */
+  .topic{display:flex;align-items:center;gap:14px;width:100%;text-align:left;background:var(--card);
+    border:1px solid var(--line);border-radius:16px;padding:15px 16px;margin-bottom:10px;
+    color:var(--txt);position:relative;overflow:hidden;font-weight:400}
+  .topic::before{content:"";position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--mc,var(--line))}
+  .topic.on{border-color:var(--mc,var(--accent))}
+  .topic .em{font-size:22px;flex:0 0 auto;line-height:1}
+  .topic .tt{display:block;font-size:15.5px;font-weight:700;margin-bottom:2px}
+  .topic .td{display:block;font-size:12.5px;color:var(--dim);line-height:1.35}
+  .topic .arrow{margin-left:auto;color:var(--mc,var(--dim));font-weight:800;flex:0 0 auto}
   .sheet-bg{position:fixed;inset:0;background:rgba(5,7,20,.78);z-index:60;display:flex;align-items:flex-end;
     padding:12px calc(12px + env(safe-area-inset-left)) calc(12px + env(safe-area-inset-bottom))}
   .sheet{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:20px 16px 16px;
@@ -123,6 +179,17 @@
       <button class="btn-ghost full" id="logoutBtn">Changer de token</button>
     </div>
     <div class="err hide" id="homeErr"></div>
+  </section>
+
+  <!-- ============ CHOIX DU THÈME ============ -->
+  <section id="view-theme" class="hide">
+    <div class="head">
+      <div>
+        <h1>Pendant les repos</h1>
+        <div class="sub">Une carte à lire entre les séries. Choisis ton thème pour la séance.</div>
+      </div>
+    </div>
+    <div id="themeList"></div>
   </section>
 
   <!-- ============ LIVE ============ -->
@@ -198,14 +265,28 @@
 
 </div>
 
-<!-- ============ REST TIMER ============ -->
-<div id="timer" class="timer hide">
-  <div class="lbl">Repos</div>
-  <div class="count" id="timerCount">0:00</div>
-  <div class="next" id="timerNext"></div>
-  <button class="btn-primary" id="skipRest" style="max-width:320px">Passer le repos</button>
-  <div style="height:10px"></div>
-  <button class="btn-ghost" id="addRest" style="max-width:320px">+30 s</button>
+<!-- ============ REST TIMER + CARTE MENTALE ============ -->
+<div id="timer" class="timer hide nocard">
+  <div class="t-top">
+    <div class="ring">
+      <svg width="64" height="64" viewBox="0 0 64 64" aria-hidden="true">
+        <circle class="track" cx="32" cy="32" r="28" fill="none" stroke-width="5"></circle>
+        <circle class="prog" id="ringProg" cx="32" cy="32" r="28" fill="none" stroke-width="5" stroke-linecap="round"></circle>
+      </svg>
+      <div class="count" id="timerCount">0:00</div>
+    </div>
+    <div style="min-width:0">
+      <div class="lbl">Repos</div>
+      <div class="next" id="timerNext"></div>
+    </div>
+  </div>
+
+  <div class="mc-card hide" id="mcCard"></div>
+
+  <div class="t-actions">
+    <button class="btn-primary" id="skipRest">Passer le repos</button>
+    <button class="btn-ghost" id="addRest">+30 s</button>
+  </div>
 </div>
 
 <!-- ============ FIN DE SÉANCE : garder ou supprimer ============ -->
@@ -233,9 +314,20 @@ const CFG = {
   P: { id:'fldQqhTt7Dyw9FaKI', day:'fldcf92mRhcoQkBBv', ex:'fldiRagP8bNVGhAwv', set:'fldrKQwhdVitfsCFn',
        weight:'fldjgNWw6WlaoPVcw', reps:'fldOr17RCeUXTqM9a', rest:'fldbJRSVzFhtWod1D', cue:'fldeAZirP6rjUPc6x' },
   S: { date:'fldRQqdgy2se6AiQK', day:'fldkzTbjsQ9rGy0bX', ex:'fld0LKquP3YzEfuL3', set:'fldZRKRGxZMl92MQE',
-       weight:'fldX2eEul7XxmC0ld', reps:'fldcmiB0wn49ZuDKL', rpe:'fld3wzWs6vdHKf9q8', dur:'fldCGNzHCQuTRupUL' }
+       weight:'fldX2eEul7XxmC0ld', reps:'fldcmiB0wn49ZuDKL', rpe:'fld3wzWs6vdHKf9q8', dur:'fldCGNzHCQuTRupUL' },
+  // --- cartes mentales ---
+  themeTbl:'tbl41kzJ4QeYh5e1X', cardTbl:'tblxM1XvHLHioVXHB', fbTbl:'tblnCGMYCfsRxyend',
+  T: { nom:'fld0y06HzRO7jdOUp', emoji:'fldZsx1hMPmG8xy6e', couleur:'fldm37JbKfOUcNSWT',
+       desc:'fld5fFr9BgZByVfWs', ordre:'fldiZk5JmdW2JfyTo', actif:'fldmDF4NbEnzPqOGU' },
+  C: { titre:'fldir75EhA9TxpCH8', theme:'fldRUxSjnhEjjmuy4', accroche:'fldNYoJLIoGAhLhtw',
+       longue:'fldvvpznCqoL8uvBo', label:'fldeDgQjATqLHUwhG', consigne:'fldHgJPhNDFiCBSfi',
+       tps:'fldvaVeA9sbd2bXhY', ordre:'fldBAxNnIWHe5AJ4w', statut:'fld2DIHRktDAS8QTf' },
+  F: { id:'fldhVjpM1zvZdWxQv', carte:'fld2XWMNOYrPYGdJn', date:'fldHHXqfeDGG2Rj2Y', vote:'fldx1WNoOXMQXuB6K',
+       ouverte:'flda6cdrX7afmRZIq', theme:'fldqYDBYs3qjMloEA', testeur:'fldHl4o7Ap7xBIqL6' },
+  testeur: 'Quentin'
 };
-const K = { token:'wc_token', day:'wc_day', prog:'wc_program', sess:'wc_session', queue:'wc_queue' };
+const K = { token:'wc_token', day:'wc_day', prog:'wc_program', sess:'wc_session', queue:'wc_queue',
+            cards:'wc_cards', theme:'wc_theme', fbq:'wc_fbqueue' };
 const RPE_TXT = {1:' très facile',2:' très facile',3:' facile',4:' facile',5:' modéré',6:' modéré',
                  7:' soutenu',8:' cible ✓',9:' cible ✓',10:' échec — trop lourd'};
 
@@ -253,8 +345,9 @@ if(session){ session.id = session.id || ('s'+session.start); session.recs = sess
 let restId  = null, clockId = null;
 
 /* ---------- helpers ---------- */
+const VIEWS = ['token','home','theme','live','summary'];
 function show(view){
-  ['token','home','live','summary'].forEach(v => $('view-'+v).classList.toggle('hide', v!==view));
+  VIEWS.forEach(v => $('view-'+v).classList.toggle('hide', v!==view));
   window.scrollTo(0,0);
 }
 function toast(msg, ms){
@@ -353,6 +446,165 @@ async function flushQueue(){
   paintNet();
 }
 
+/* ============================================================
+   CARTES MENTALES
+   Greffe passive sur l'écran de repos : ne touche ni aux durées,
+   ni au déclenchement, ni à la fin du repos. Si Airtable est
+   injoignable, la séance se déroule simplement sans cartes.
+   ============================================================ */
+const MIX = '__mix', OFF = '__off';
+let mcData  = ls.get(K.cards, null);   // { themes:[], cards:[], at }
+let fbQueue = ls.get(K.fbq, []);       // feedback non synchronisé
+let mcPend  = null;                    // interaction en cours sur la carte affichée
+
+function okColor(v){ v = String(v||'').trim(); return /^#[0-9a-f]{3}([0-9a-f]{3})?$/i.test(v) ? v : null; }
+function mcReady(){ return !!(mcData && mcData.themes && mcData.themes.length && mcData.cards && mcData.cards.length); }
+
+async function loadCards(){
+  const [tRes, cRes] = await Promise.all([
+    at(CFG.themeTbl+'?pageSize=100&returnFieldsByFieldId=true'),
+    at(CFG.cardTbl +'?pageSize=100&returnFieldsByFieldId=true')
+  ]);
+  const themes = tRes.records
+    .filter(r => r.fields[CFG.T.actif])
+    .map(r => ({ id:r.id, nom:r.fields[CFG.T.nom]||'Sans nom', emoji:r.fields[CFG.T.emoji]||'',
+                 couleur:okColor(r.fields[CFG.T.couleur]), desc:r.fields[CFG.T.desc]||'',
+                 ordre:Number(r.fields[CFG.T.ordre])||0 }))
+    .sort((a,b)=>a.ordre-b.ordre);
+  const known = new Set(themes.map(t=>t.id));
+  const cards = cRes.records
+    .filter(r => r.fields[CFG.C.statut] === 'Publiée')
+    .map(r => ({ id:r.id, titre:r.fields[CFG.C.titre]||'', theme:(r.fields[CFG.C.theme]||[])[0]||null,
+                 accroche:r.fields[CFG.C.accroche]||'', longue:r.fields[CFG.C.longue]||'',
+                 label:r.fields[CFG.C.label]||'', consigne:r.fields[CFG.C.consigne]||'',
+                 tps:r.fields[CFG.C.tps]||'', ordre:Number(r.fields[CFG.C.ordre])||0 }))
+    .filter(c => c.theme && known.has(c.theme))
+    .sort((a,b) => a.ordre - b.ordre);
+  mcData = { themes, cards, at: Date.now() };
+  ls.set(K.cards, mcData);
+  return mcData;
+}
+
+/* Markdown minimal : **gras**, *italique*, paragraphes. Le texte est échappé AVANT
+   toute mise en forme — les champs Airtable ne sont jamais injectés en HTML brut. */
+function md(txt){
+  return String(txt||'').replace(/\r/g,'').split(/\n{2,}/).filter(p=>p.trim()).map(p =>
+    '<p>' + esc(p).replace(/\*\*([^*]+)\*\*/g,'<strong>$1</strong>')
+                  .replace(/\*([^*]+)\*/g,'<em>$1</em>')
+                  .replace(/\n/g,'<br>') + '</p>').join('');
+}
+
+/* ---------- sélecteur de thème (début de séance uniquement) ---------- */
+function topicHTML(id, em, nom, desc, col, on){
+  return '<button class="topic'+(on?' on':'')+'" data-id="'+esc(id)+'"'+(col?' style="--mc:'+esc(col)+'"':'')+'>'+
+    '<span class="em">'+esc(em)+'</span>'+
+    '<span style="min-width:0"><span class="tt">'+esc(nom)+'</span>'+
+      (desc ? '<span class="td">'+esc(desc)+'</span>' : '')+'</span>'+
+    '<span class="arrow">→</span></button>';
+}
+function renderThemes(){
+  const sel = ls.get(K.theme, MIX);
+  $('themeList').innerHTML =
+    mcData.themes.map(t => topicHTML(t.id, t.emoji, t.nom, t.desc, t.couleur, sel===t.id)).join('') +
+    topicHTML(MIX, '🎲', 'Mix', 'Des cartes de tous les thèmes, mélangées.', null, sel===MIX) +
+    topicHTML(OFF, '🚫', 'Sans cartes', 'Repos silencieux, juste le timer.', null, sel===OFF);
+  [...$('themeList').querySelectorAll('.topic')].forEach(b =>
+    b.onclick = () => { ls.set(K.theme, b.dataset.id); beginSession(b.dataset.id); });
+}
+
+/* Ordre de passage des cartes pour la séance : séquentiel par Ordre, mélangé pour Mix */
+function buildCardQueue(themeId){
+  if(!themeId || themeId===OFF || !mcReady()) return [];
+  const pool = themeId===MIX ? mcData.cards.slice() : mcData.cards.filter(c => c.theme===themeId);
+  if(themeId===MIX) for(let i=pool.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [pool[i],pool[j]]=[pool[j],pool[i]]; }
+  return pool.map(c => c.id);
+}
+
+/* ---------- affichage d'une carte pendant un repos ---------- */
+function mcHide(){
+  $('mcCard').classList.add('hide'); $('mcCard').innerHTML = '';
+  $('timer').classList.add('nocard'); $('timer').style.removeProperty('--mc');
+}
+function mcTake(){
+  if(!session || !mcReady()) return null;
+  const q = session.mcQueue || []; if(!q.length) return null;
+  if(session.mcPos >= q.length) session.mcPos = 0;          // thème épuisé : on reboucle
+  const id = q[session.mcPos++]; ls.set(K.sess, session);
+  return mcData.cards.find(c => c.id===id) || null;
+}
+function mcShowNext(){
+  const card = mcTake();
+  if(!card) return mcHide();
+  const t = mcData.themes.find(x => x.id===card.theme) || {};
+  const el = $('mcCard'), tm = $('timer');
+  if(t.couleur) tm.style.setProperty('--mc', t.couleur); else tm.style.removeProperty('--mc');
+
+  const moreTxt = '▾ Creuser le sujet · +40 s de lecture';
+  el.innerHTML =
+    '<div class="mc-tagrow"><span class="mc-tag">'+esc(((t.emoji||'')+' '+(t.nom||'')).trim())+'</span>'+
+      (card.tps ? '<span class="mc-rtime">'+esc(card.tps)+'</span>' : '')+'</div>'+
+    '<div class="mc-title">'+esc(card.titre)+'</div>'+
+    '<div class="mc-body">'+md(card.accroche)+'</div>'+
+    (card.longue ? '<button class="mc-more" id="mcMore">'+moreTxt+'</button>'+
+                   '<div class="mc-body mc-long" id="mcLong">'+md(card.longue)+'</div>' : '')+
+    (card.consigne ? '<div class="mc-action">'+(card.label?'<b>'+esc(card.label)+'</b>':'')+md(card.consigne)+'</div>' : '')+
+    '<div class="mc-vote"><span class="q">Cette carte t\'a servi ?</span>'+
+      '<button class="vbtn" data-v="👍">👍</button><button class="vbtn" data-v="👎">👎</button></div>';
+  el.scrollTop = 0; el.classList.remove('hide'); tm.classList.remove('nocard');
+
+  mcPend = { card: card.id, theme: (session.mcTheme===MIX ? 'Mix' : (t.nom||'')), vote:null, ouverte:false };
+
+  const more = $('mcMore');
+  if(more) more.onclick = () => {
+    const open = $('mcLong').classList.toggle('open');
+    more.textContent = open ? '▴ Réduire' : moreTxt;
+    if(open && mcPend) mcPend.ouverte = true;
+  };
+  [...el.querySelectorAll('.vbtn')].forEach(b => b.onclick = () => {
+    if(!mcPend) return;
+    mcPend.vote = (mcPend.vote===b.dataset.v) ? null : b.dataset.v;
+    [...el.querySelectorAll('.vbtn')].forEach(x => x.classList.toggle('on', x.dataset.v===mcPend.vote));
+    buzz(10);
+  });
+}
+
+/* Anneau de progression : reflète le timer existant, ne le pilote jamais */
+const RING_C = 2 * Math.PI * 28;
+function mcRing(left, total){
+  const el = $('ringProg'); if(!el) return;
+  const f = total > 0 ? Math.max(0, Math.min(1, left/total)) : 0;
+  el.style.strokeDasharray  = RING_C;
+  el.style.strokeDashoffset = RING_C * (1 - f);
+}
+
+/* ---------- feedback : un record par carte réellement utilisée ---------- */
+function mcCommit(){
+  const p = mcPend; mcPend = null;
+  if(!p || (!p.vote && !p.ouverte)) return;      // carte juste affichée : rien à remonter
+  const f = {};
+  f[CFG.F.id]      = new Date().toISOString().slice(0,10)+'-'+p.card;
+  f[CFG.F.carte]   = [p.card];
+  f[CFG.F.date]    = new Date().toISOString();
+  if(p.vote) f[CFG.F.vote] = p.vote;
+  f[CFG.F.ouverte] = p.ouverte;
+  f[CFG.F.theme]   = p.theme;
+  f[CFG.F.testeur] = CFG.testeur;
+  fbQueue.push(f); ls.set(K.fbq, fbQueue);
+  flushFb();
+}
+async function flushFb(){
+  if(!fbQueue.length || !token) return;
+  const pending = fbQueue.slice(); let sent = 0;
+  for(let i=0;i<pending.length;i+=10){
+    const chunk = pending.slice(i,i+10);
+    try{
+      await at(CFG.fbTbl, { method:'POST', body: JSON.stringify({ records: chunk.map(f=>({fields:f})), typecast:true }) });
+      sent += chunk.length;
+    }catch(e){ break; }        // silencieux : aucune erreur affichée pendant la séance
+  }
+  if(sent){ fbQueue = fbQueue.slice(sent); ls.set(K.fbq, fbQueue); }
+}
+
 /* ---------- écran TOKEN ---------- */
 $('tokenSave').onclick = async () => {
   const v = $('tokenInput').value.trim();
@@ -415,10 +667,16 @@ $('logoutBtn').onclick = () => {
 
 /* ---------- séance LIVE ---------- */
 $('startBtn').onclick = () => {
-  if(!session) session = { id:'s'+Date.now(), day, start: Date.now(), sets: [], recs: [], ei:0, si:0 };
+  if(session){ show('live'); renderLive(); startClock(); return; }   // reprise : pas de nouveau choix
+  if(mcReady()){ renderThemes(); return show('theme'); }             // choix du thème, une fois par séance
+  beginSession(OFF);                                                 // cartes indisponibles : on démarre sans
+};
+function beginSession(themeId){
+  session = { id:'s'+Date.now(), day, start: Date.now(), sets: [], recs: [], ei:0, si:0,
+              mcTheme: themeId || OFF, mcQueue: buildCardQueue(themeId), mcPos: 0 };
   ls.set(K.sess, session);
   show('live'); renderLive(); startClock();
-};
+}
 
 function plan(){ return (program && program[session.day]) || []; }
 function curEx(){ return plan()[session.ei]; }
@@ -499,16 +757,18 @@ function startRest(sec){
   const ex = curEx(), st = curSet();
   $('timerNext').innerHTML = ex ? 'Ensuite · <b>'+esc(ex.name)+'</b> — série '+(session.si+1)+' · '+esc(String(st.reps))+' reps @ '+(st.weight?st.weight+' kg':'PdC') : '';
   $('timer').classList.remove('hide');
-  let end = Date.now() + sec*1000;
+  mcShowNext();                                  // greffe passive : n'influence pas le timer
+  let end = Date.now() + sec*1000, total = sec;
   const paint = () => {
     const left = (end - Date.now())/1000;
     $('timerCount').textContent = mmss(left);
+    mcRing(left, total);
     if(left <= 0){ stopRest(); beep(); buzz([120,80,120]); }
   };
   clearInterval(restId); paint(); restId = setInterval(paint, 250);
-  $('addRest').onclick = () => { end += 30000; paint(); };
+  $('addRest').onclick = () => { end += 30000; total += 30; paint(); };
 }
-function stopRest(){ clearInterval(restId); restId=null; $('timer').classList.add('hide'); }
+function stopRest(){ clearInterval(restId); restId=null; $('timer').classList.add('hide'); mcCommit(); }
 $('skipRest').onclick = stopRest;
 
 /* ---------- fin de séance ---------- */
@@ -578,13 +838,14 @@ async function endSession(){
 $('doneBtn').onclick = goHome;
 
 /* ---------- démarrage ---------- */
-window.addEventListener('online',  ()=>{ flushQueue(); paintNet(); });
+window.addEventListener('online',  ()=>{ flushQueue(); flushFb(); paintNet(); });
 window.addEventListener('offline', paintNet);
 
 (async function init(){
   if(!token){ show('token'); return; }
   goHome();
-  flushQueue();
+  flushQueue(); flushFb();
+  loadCards().catch(()=>{});                        // best-effort, jamais bloquant : cache sinon rien
   try{ await loadProgram(); }                       // toujours re-fetch : poids à jour sans réinstaller
   catch(e){
     if(e.status===401 || e.status===403){ token=null; ls.del(K.token); return show('token'); }
