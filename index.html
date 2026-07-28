@@ -64,6 +64,15 @@
   .timer .lbl{color:var(--dim);text-transform:uppercase;letter-spacing:2px;font-size:13px;margin-bottom:6px}
   .next{color:var(--dim);margin:18px 0 26px;font-size:15px}
   .next b{color:var(--txt)}
+  .sheet-bg{position:fixed;inset:0;background:rgba(5,7,20,.78);z-index:60;display:flex;align-items:flex-end;
+    padding:12px calc(12px + env(safe-area-inset-left)) calc(12px + env(safe-area-inset-bottom))}
+  .sheet{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:20px 16px 16px;
+    width:100%;max-width:520px;margin:0 auto;box-shadow:0 -10px 40px rgba(0,0,0,.5)}
+  .sheet h3{margin:0 0 4px;font-size:20px;letter-spacing:-.4px}
+  .sheet p{margin:0 0 18px;color:var(--dim);font-size:14px}
+  .sheet button{width:100%;margin-bottom:10px}
+  .sheet button:last-child{margin-bottom:0}
+  .btn-delete{background:#8e1f3c;color:#fff}
   .hide{display:none!important}
   .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:24px;background:var(--card2);
     border:1px solid var(--line);padding:12px 18px;border-radius:12px;font-size:14px;z-index:99;
@@ -199,6 +208,17 @@
   <button class="btn-ghost" id="addRest" style="max-width:320px">+30 s</button>
 </div>
 
+<!-- ============ FIN DE SÉANCE : garder ou supprimer ============ -->
+<div id="endSheet" class="sheet-bg hide">
+  <div class="sheet">
+    <h3>Terminer la séance</h3>
+    <p id="endSheetInfo">0 série enregistrée dans Airtable.</p>
+    <button class="btn-primary" id="endKeep">Terminer et garder</button>
+    <button class="btn-delete" id="endDelete">Supprimer la séance</button>
+    <button class="btn-ghost" id="endCancel">Continuer la séance</button>
+  </div>
+</div>
+
 <script>
 /* ============================================================
    Workout Coach — Live  ·  vanilla JS + Airtable
@@ -227,8 +247,9 @@ const ls = { get:(k,d)=>{ try{ const v=localStorage.getItem(k); return v===null?
 let token   = ls.get(K.token, null);
 let program = ls.get(K.prog, null);      // { A:[ex], B:[ex] }
 let day     = ls.get(K.day, 'A');
-let session = ls.get(K.sess, null);      // { day, start, sets:[], ei, si }
-let queue   = ls.get(K.queue, []);       // séries non synchronisées
+let session = ls.get(K.sess, null);      // { id, day, start, sets:[], recs:[], ei, si }
+let queue   = ls.get(K.queue, []);       // séries non synchronisées : { sid, fields }
+if(session){ session.id = session.id || ('s'+session.start); session.recs = session.recs || []; }
 let restId  = null, clockId = null;
 
 /* ---------- helpers ---------- */
@@ -298,13 +319,20 @@ async function loadProgram(){
   return program;
 }
 
+/* Retient l'ID Airtable d'une série pour pouvoir la supprimer plus tard */
+function trackRec(sid, id){
+  if(!id || !session || session.id !== sid) return;
+  session.recs.push(id); ls.set(K.sess, session);
+}
+
 /* Envoie une série. En cas d'échec réseau → file d'attente locale. */
-async function pushSet(rec){
+async function pushSet(rec, sid){
   try{
-    await at(CFG.sessTbl, { method:'POST', body: JSON.stringify({ records:[{ fields: rec }], typecast:true }) });
+    const r = await at(CFG.sessTbl, { method:'POST', body: JSON.stringify({ records:[{ fields: rec }], typecast:true }) });
+    trackRec(sid, r.records && r.records[0] && r.records[0].id);
     return true;
   }catch(e){
-    queue.push(rec); ls.set(K.queue, queue);
+    queue.push({ sid, fields: rec }); ls.set(K.queue, queue);
     toast(e.status ? 'Airtable a refusé : '+e.message : 'Hors ligne — série gardée en local');
     return false;
   }
@@ -315,7 +343,9 @@ async function flushQueue(){
   for(let i=0;i<pending.length;i+=10){
     const chunk = pending.slice(i,i+10);
     try{
-      await at(CFG.sessTbl, { method:'POST', body: JSON.stringify({ records: chunk.map(f=>({fields:f})), typecast:true }) });
+      const r = await at(CFG.sessTbl, { method:'POST',
+        body: JSON.stringify({ records: chunk.map(q => ({ fields: q.fields || q })), typecast:true }) });
+      (r.records||[]).forEach((rec,k) => chunk[k] && trackRec(chunk[k].sid, rec.id));
       sent += chunk.length;
     }catch(e){ break; }
   }
@@ -385,7 +415,7 @@ $('logoutBtn').onclick = () => {
 
 /* ---------- séance LIVE ---------- */
 $('startBtn').onclick = () => {
-  if(!session) session = { day, start: Date.now(), sets: [], ei:0, si:0 };
+  if(!session) session = { id:'s'+Date.now(), day, start: Date.now(), sets: [], recs: [], ei:0, si:0 };
   ls.set(K.sess, session);
   show('live'); renderLive(); startClock();
 };
@@ -455,7 +485,7 @@ $('logBtn').onclick = async () => {
   rec[CFG.S.date]=new Date().toISOString(); rec[CFG.S.day]=session.day; rec[CFG.S.ex]=entry.ex;
   rec[CFG.S.set]=entry.set; rec[CFG.S.weight]=entry.weight; rec[CFG.S.reps]=entry.reps;
   rec[CFG.S.rpe]=entry.rpe; rec[CFG.S.dur]=mins;
-  await pushSet(rec);
+  await pushSet(rec, session.id);
   $('logBtn').disabled = false;
   buzz([18,60,18]);
 
@@ -482,13 +512,51 @@ function stopRest(){ clearInterval(restId); restId=null; $('timer').classList.ad
 $('skipRest').onclick = stopRest;
 
 /* ---------- fin de séance ---------- */
+function discardSession(){ stopRest(); clearInterval(clockId); session = null; ls.del(K.sess); }
+
 $('endBtn').onclick = () => {
-  if(session && session.sets.length && !confirm('Terminer la séance maintenant ?')) return;
-  endSession();
+  const n = session ? session.sets.length : 0;
+  if(!n){ discardSession(); return goHome(); }      // rien à garder, rien à supprimer
+  $('endSheetInfo').textContent = n+' série'+(n>1?'s':'')+' enregistrée'+(n>1?'s':'')+' dans Airtable.';
+  $('endSheet').classList.remove('hide');
 };
+$('endCancel').onclick = () => $('endSheet').classList.add('hide');
+$('endKeep').onclick   = () => { $('endSheet').classList.add('hide'); endSession(); };
+$('endDelete').onclick = deleteSession;
+
+/* Supprime la séance : efface d'Airtable les séries loggées et jette la séance.
+   Le jour A/B n'avance pas — la séance n'a pas eu lieu. */
+async function deleteSession(){
+  if(!session) return;
+  const n = session.sets.length, ids = (session.recs||[]).slice(), btn = $('endDelete');
+  if(!confirm('Supprimer '+n+' série'+(n>1?'s':'')+' ?\n\nLes lignes seront effacées d\'Airtable. Aucun retour en arrière possible.')) return;
+
+  btn.disabled = true; btn.textContent = 'Suppression…';
+  let gone = 0, failed = false;
+  for(let i=0;i<ids.length;i+=10){
+    const chunk = ids.slice(i,i+10);
+    try{
+      await at(CFG.sessTbl+'?'+chunk.map(id=>'records[]='+encodeURIComponent(id)).join('&'), { method:'DELETE' });
+      gone += chunk.length;
+    }catch(e){ failed = true; break; }
+  }
+  // les séries jamais synchronisées n'existent pas dans Airtable : on les sort juste de la file
+  const sid = session.id;
+  queue = queue.filter(q => q.sid !== sid); ls.set(K.queue, queue);
+
+  btn.disabled = false; btn.textContent = 'Supprimer la séance';
+  $('endSheet').classList.add('hide');
+  discardSession(); goHome();
+  toast(failed
+    ? gone+'/'+ids.length+' série(s) effacée(s) — termine à la main dans Airtable'
+    : 'Séance supprimée · '+n+' série'+(n>1?'s':'')+' effacée'+(n>1?'s':''), 4200);
+}
+
 async function endSession(){
   stopRest(); clearInterval(clockId);
-  const s = session || { start: Date.now(), sets: [], day };
+  const s = session;
+  if(!s){ return goHome(); }
+  if(!s.sets.length){ discardSession(); return goHome(); }   // séance vide : le jour n'avance pas
   const mins = Math.max(1, Math.round((Date.now()-s.start)/60000));
   const vol  = s.sets.reduce((n,x)=>n + x.weight*x.reps, 0);
 
