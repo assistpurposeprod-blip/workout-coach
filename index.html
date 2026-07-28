@@ -1,0 +1,536 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0a0e27">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Workout">
+<title>Workout Coach — Live</title>
+<link rel="manifest" href="./manifest.json">
+<link rel="apple-touch-icon" href="./icon-192.png">
+<style>
+  :root{
+    --bg:#0a0e27; --card:#151b3d; --card2:#1d2450; --line:#2a3266;
+    --txt:#eef1ff; --dim:#8e97c8; --accent:#5b8cff; --ok:#3ddc97; --warn:#ffb020; --bad:#ff5c7a;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;padding:0}
+  body{
+    background:var(--bg);color:var(--txt);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    min-height:100vh;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom);
+  }
+  .wrap{max-width:520px;margin:0 auto;padding:16px 16px 32px}
+  h1{font-size:22px;margin:0;letter-spacing:-.4px}
+  h2{font-size:15px;margin:0 0 10px;color:var(--dim);text-transform:uppercase;letter-spacing:1.2px;font-weight:600}
+  .sub{color:var(--dim);font-size:13px;margin-top:4px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;margin-bottom:12px}
+  .row{display:flex;align-items:center;justify-content:space-between;gap:10px}
+  button{font:inherit;cursor:pointer;border:0;border-radius:12px;padding:14px 16px;font-weight:600;color:#fff;background:var(--card2)}
+  button:active{transform:scale(.985)}
+  button:disabled{opacity:.45}
+  .btn-primary{background:var(--accent);width:100%;font-size:17px;padding:17px}
+  .btn-ghost{background:transparent;border:1px solid var(--line);color:var(--dim)}
+  .btn-danger{background:transparent;border:1px solid var(--line);color:var(--bad)}
+  .full{width:100%}
+  input[type=text],input[type=password],input[type=number]{
+    width:100%;font:inherit;background:#0d1230;border:1px solid var(--line);color:var(--txt);
+    border-radius:12px;padding:14px;outline:none
+  }
+  input:focus{border-color:var(--accent)}
+  .head{display:flex;align-items:center;justify-content:space-between;margin-bottom:16px}
+  .pill{background:var(--card2);border:1px solid var(--line);border-radius:999px;padding:6px 12px;font-size:13px;font-weight:700}
+  .ex{border-bottom:1px solid var(--line);padding:12px 0}
+  .ex:last-child{border-bottom:0;padding-bottom:0}
+  .ex-name{font-weight:700;font-size:16px}
+  .ex-meta{color:var(--dim);font-size:13px;margin-top:3px}
+  .cue{color:var(--dim);font-size:13px;font-style:italic;margin-top:6px}
+  .big{font-size:34px;font-weight:800;letter-spacing:-1px}
+  .stepper{display:flex;align-items:center;gap:8px}
+  .stepper button{width:52px;height:52px;padding:0;font-size:24px;background:var(--card2);flex:0 0 auto}
+  .stepper input{text-align:center;font-size:22px;font-weight:700;padding:12px 4px}
+  .field{margin-bottom:14px}
+  .field label{display:block;color:var(--dim);font-size:12px;text-transform:uppercase;letter-spacing:1px;margin-bottom:8px;font-weight:600}
+  input[type=range]{width:100%;accent-color:var(--accent);height:34px}
+  .rpe-val{font-size:26px;font-weight:800}
+  .hist{display:flex;justify-content:space-between;font-size:14px;padding:8px 0;border-bottom:1px solid var(--line);color:var(--dim)}
+  .hist:last-child{border-bottom:0}
+  .hist b{color:var(--txt)}
+  .timer{position:fixed;inset:0;background:rgba(10,14,39,.97);display:flex;flex-direction:column;
+    align-items:center;justify-content:center;z-index:50;padding:24px;text-align:center}
+  .timer .count{font-size:82px;font-weight:800;letter-spacing:-3px;font-variant-numeric:tabular-nums}
+  .timer .lbl{color:var(--dim);text-transform:uppercase;letter-spacing:2px;font-size:13px;margin-bottom:6px}
+  .next{color:var(--dim);margin:18px 0 26px;font-size:15px}
+  .next b{color:var(--txt)}
+  .hide{display:none!important}
+  .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:24px;background:var(--card2);
+    border:1px solid var(--line);padding:12px 18px;border-radius:12px;font-size:14px;z-index:99;
+    max-width:90vw;text-align:center;box-shadow:0 8px 24px rgba(0,0,0,.5)}
+  .err{color:var(--bad);font-size:13px;margin-top:10px}
+  .stat{text-align:center;flex:1}
+  .stat .v{font-size:30px;font-weight:800}
+  .stat .k{color:var(--dim);font-size:12px;text-transform:uppercase;letter-spacing:1px;margin-top:2px}
+  .dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--ok);margin-right:6px}
+  .dot.off{background:var(--warn)}
+  .prog{height:5px;background:var(--card2);border-radius:99px;overflow:hidden;margin-top:14px}
+  .prog i{display:block;height:100%;background:var(--accent);transition:width .3s}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <!-- ============ TOKEN ============ -->
+  <section id="view-token" class="hide">
+    <h1>Workout Coach</h1>
+    <p class="sub">Colle ton token Airtable pour démarrer. Il reste sur ce téléphone (localStorage) et n'est envoyé qu'à Airtable.</p>
+    <div class="card" style="margin-top:16px">
+      <div class="field">
+        <label>Personal Access Token</label>
+        <input type="password" id="tokenInput" placeholder="pat..." autocomplete="off" spellcheck="false">
+      </div>
+      <button class="btn-primary" id="tokenSave">Connecter</button>
+      <div class="err hide" id="tokenErr"></div>
+    </div>
+  </section>
+
+  <!-- ============ HOME ============ -->
+  <section id="view-home" class="hide">
+    <div class="head">
+      <div>
+        <h1>Full Body <span id="dayLabel">A</span></h1>
+        <div class="sub"><span class="dot" id="netDot"></span><span id="homeSub">Chargement…</span></div>
+      </div>
+      <button class="pill" id="switchDay">A ⇄ B</button>
+    </div>
+
+    <div class="card" id="exList"></div>
+
+    <button class="btn-primary" id="startBtn">Démarrer la séance</button>
+    <div style="height:10px"></div>
+    <div class="row">
+      <button class="btn-ghost full" id="reloadBtn">Recharger le programme</button>
+      <button class="btn-ghost full" id="logoutBtn">Changer de token</button>
+    </div>
+    <div class="err hide" id="homeErr"></div>
+  </section>
+
+  <!-- ============ LIVE ============ -->
+  <section id="view-live" class="hide">
+    <div class="head">
+      <div>
+        <h1 id="liveEx">—</h1>
+        <div class="sub" id="liveMeta">—</div>
+      </div>
+      <div class="pill" id="liveClock">0:00</div>
+    </div>
+    <div class="prog"><i id="liveProg" style="width:0%"></i></div>
+
+    <div class="card" style="margin-top:14px">
+      <div class="row">
+        <div><div class="sub" style="margin:0">Objectif</div><div class="big" id="liveTarget">—</div></div>
+        <div style="text-align:right"><div class="sub" style="margin:0">Suggestion</div><div class="big" id="liveSugg">—</div></div>
+      </div>
+      <div class="cue" id="liveCue"></div>
+    </div>
+
+    <div class="card">
+      <div class="field">
+        <label>Poids (kg)</label>
+        <div class="stepper">
+          <button data-step="weight" data-d="-2.5">−</button>
+          <input type="number" id="inWeight" inputmode="decimal" step="0.5" min="0">
+          <button data-step="weight" data-d="2.5">+</button>
+        </div>
+      </div>
+      <div class="field">
+        <label>Répétitions</label>
+        <div class="stepper">
+          <button data-step="reps" data-d="-1">−</button>
+          <input type="number" id="inReps" inputmode="numeric" step="1" min="0">
+          <button data-step="reps" data-d="1">+</button>
+        </div>
+      </div>
+      <div class="field" style="margin-bottom:4px">
+        <label>RPE — <span class="rpe-val" id="rpeVal">8</span><span id="rpeTxt" style="font-size:13px;color:var(--dim)"></span></label>
+        <input type="range" id="inRpe" min="1" max="10" step="1" value="8">
+      </div>
+    </div>
+
+    <button class="btn-primary" id="logBtn">Valider la série</button>
+
+    <div class="card hide" id="histCard" style="margin-top:12px">
+      <h2>Séries de l'exercice</h2>
+      <div id="histList"></div>
+    </div>
+
+    <div style="height:10px"></div>
+    <button class="btn-danger full" id="endBtn">Terminer la séance</button>
+  </section>
+
+  <!-- ============ SUMMARY ============ -->
+  <section id="view-summary" class="hide">
+    <h1>Séance terminée 💪</h1>
+    <div class="card" style="margin-top:16px">
+      <div class="row">
+        <div class="stat"><div class="v" id="sumDur">0</div><div class="k">minutes</div></div>
+        <div class="stat"><div class="v" id="sumSets">0</div><div class="k">séries</div></div>
+        <div class="stat"><div class="v" id="sumVol">0</div><div class="k">kg soulevés</div></div>
+      </div>
+    </div>
+    <div class="card">
+      <h2>Prochaine séance</h2>
+      <div class="ex-name">Full Body <span id="sumNext">B</span></div>
+      <div class="ex-meta" id="sumSync">Toutes les séries sont synchronisées.</div>
+    </div>
+    <button class="btn-primary" id="doneBtn">Retour à l'accueil</button>
+  </section>
+
+</div>
+
+<!-- ============ REST TIMER ============ -->
+<div id="timer" class="timer hide">
+  <div class="lbl">Repos</div>
+  <div class="count" id="timerCount">0:00</div>
+  <div class="next" id="timerNext"></div>
+  <button class="btn-primary" id="skipRest" style="max-width:320px">Passer le repos</button>
+  <div style="height:10px"></div>
+  <button class="btn-ghost" id="addRest" style="max-width:320px">+30 s</button>
+</div>
+
+<script>
+/* ============================================================
+   Workout Coach — Live  ·  vanilla JS + Airtable
+   ============================================================ */
+const CFG = {
+  api:      'https://api.airtable.com/v0',
+  baseId:   'appOkpaNdhmmEVcwp',
+  progTbl:  'tblKrrw6sqznjwHch',   // Weekly Program
+  progView: 'viwRJ3368TGg7ahmI',   // Grid view = ordre des exercices
+  sessTbl:  'tbluItqBVLzslnKv2',   // Workout Sessions
+  // Field IDs : robustes aux renommages de colonnes
+  P: { id:'fldQqhTt7Dyw9FaKI', day:'fldcf92mRhcoQkBBv', ex:'fldiRagP8bNVGhAwv', set:'fldrKQwhdVitfsCFn',
+       weight:'fldjgNWw6WlaoPVcw', reps:'fldOr17RCeUXTqM9a', rest:'fldbJRSVzFhtWod1D', cue:'fldeAZirP6rjUPc6x' },
+  S: { date:'fldRQqdgy2se6AiQK', day:'fldkzTbjsQ9rGy0bX', ex:'fld0LKquP3YzEfuL3', set:'fldZRKRGxZMl92MQE',
+       weight:'fldX2eEul7XxmC0ld', reps:'fldcmiB0wn49ZuDKL', rpe:'fld3wzWs6vdHKf9q8', dur:'fldCGNzHCQuTRupUL' }
+};
+const K = { token:'wc_token', day:'wc_day', prog:'wc_program', sess:'wc_session', queue:'wc_queue' };
+const RPE_TXT = {1:' très facile',2:' très facile',3:' facile',4:' facile',5:' modéré',6:' modéré',
+                 7:' soutenu',8:' cible ✓',9:' cible ✓',10:' échec — trop lourd'};
+
+const $  = id => document.getElementById(id);
+const ls = { get:(k,d)=>{ try{ const v=localStorage.getItem(k); return v===null?d:JSON.parse(v); }catch(e){ return d; } },
+             set:(k,v)=>{ try{ localStorage.setItem(k,JSON.stringify(v)); }catch(e){} },
+             del:k=>{ try{ localStorage.removeItem(k); }catch(e){} } };
+
+let token   = ls.get(K.token, null);
+let program = ls.get(K.prog, null);      // { A:[ex], B:[ex] }
+let day     = ls.get(K.day, 'A');
+let session = ls.get(K.sess, null);      // { day, start, sets:[], ei, si }
+let queue   = ls.get(K.queue, []);       // séries non synchronisées
+let restId  = null, clockId = null;
+
+/* ---------- helpers ---------- */
+function show(view){
+  ['token','home','live','summary'].forEach(v => $('view-'+v).classList.toggle('hide', v!==view));
+  window.scrollTo(0,0);
+}
+function toast(msg, ms){
+  const t = document.createElement('div');
+  t.className='toast'; t.textContent=msg; document.body.appendChild(t);
+  setTimeout(()=>t.remove(), ms||2600);
+}
+function mmss(s){ s=Math.max(0,Math.round(s)); return Math.floor(s/60)+':'+String(s%60).padStart(2,'0'); }
+function buzz(p){ if(navigator.vibrate) try{ navigator.vibrate(p); }catch(e){} }
+function beep(){
+  try{
+    const C = window.AudioContext||window.webkitAudioContext; if(!C) return;
+    const c = new C(), o = c.createOscillator(), g = c.createGain();
+    o.connect(g); g.connect(c.destination); o.frequency.value=880; o.type='sine';
+    g.gain.setValueAtTime(.001,c.currentTime);
+    g.gain.exponentialRampToValueAtTime(.25,c.currentTime+.02);
+    g.gain.exponentialRampToValueAtTime(.001,c.currentTime+.5);
+    o.start(); o.stop(c.currentTime+.55);
+  }catch(e){}
+}
+
+/* ---------- Airtable ---------- */
+async function at(path, opts){
+  const r = await fetch(CFG.api+'/'+CFG.baseId+'/'+path, Object.assign({}, opts, {
+    headers: Object.assign({ 'Authorization':'Bearer '+token, 'Content-Type':'application/json' }, (opts&&opts.headers)||{})
+  }));
+  if(!r.ok){
+    let d=''; try{ d=(await r.json()).error; d=d&&(d.message||d.type)||''; }catch(e){}
+    const err = new Error('Airtable '+r.status+(d?' — '+d:'')); err.status=r.status; throw err;
+  }
+  return r.json();
+}
+
+/* Charge le Weekly Program et le regroupe par exercice, dans l'ordre de la vue */
+async function loadProgram(){
+  let recs = [];
+  try{
+    recs = (await at(CFG.progTbl+'?pageSize=100&returnFieldsByFieldId=true&view='+CFG.progView)).records;
+  }catch(e){
+    if(e.status===404 || e.status===422){ // vue renommée/supprimée → repli sur l'ordre des IDs
+      recs = (await at(CFG.progTbl+'?pageSize=100&returnFieldsByFieldId=true')).records;
+      recs.sort((a,b)=> String(a.fields[CFG.P.id]||'').localeCompare(String(b.fields[CFG.P.id]||'')));
+    } else throw e;
+  }
+  const out = { A:[], B:[] };
+  recs.forEach(r=>{
+    const f = r.fields, d = f[CFG.P.day];
+    if(d!=='A' && d!=='B') return;
+    const name = f[CFG.P.ex]; if(!name) return;
+    let ex = out[d].find(x=>x.name===name);
+    if(!ex){ ex = { name, cue: f[CFG.P.cue]||'', sets:[] }; out[d].push(ex); }
+    ex.sets.push({
+      set:    Number(f[CFG.P.set]) || ex.sets.length+1,
+      weight: Number(f[CFG.P.weight]) || 0,
+      reps:   f[CFG.P.reps] || '—',
+      rest:   Number(f[CFG.P.rest]) || 90
+    });
+  });
+  Object.values(out).forEach(list => list.forEach(ex => ex.sets.sort((a,b)=>a.set-b.set)));
+  if(!out.A.length && !out.B.length) throw new Error('Weekly Program vide');
+  program = out; ls.set(K.prog, program);
+  return program;
+}
+
+/* Envoie une série. En cas d'échec réseau → file d'attente locale. */
+async function pushSet(rec){
+  try{
+    await at(CFG.sessTbl, { method:'POST', body: JSON.stringify({ records:[{ fields: rec }], typecast:true }) });
+    return true;
+  }catch(e){
+    queue.push(rec); ls.set(K.queue, queue);
+    toast(e.status ? 'Airtable a refusé : '+e.message : 'Hors ligne — série gardée en local');
+    return false;
+  }
+}
+async function flushQueue(){
+  if(!queue.length || !token) return;
+  const pending = queue.slice(); let sent = 0;
+  for(let i=0;i<pending.length;i+=10){
+    const chunk = pending.slice(i,i+10);
+    try{
+      await at(CFG.sessTbl, { method:'POST', body: JSON.stringify({ records: chunk.map(f=>({fields:f})), typecast:true }) });
+      sent += chunk.length;
+    }catch(e){ break; }
+  }
+  if(sent){ queue = queue.slice(sent); ls.set(K.queue, queue); toast(sent+' série(s) synchronisée(s)'); }
+  paintNet();
+}
+
+/* ---------- écran TOKEN ---------- */
+$('tokenSave').onclick = async () => {
+  const v = $('tokenInput').value.trim();
+  if(!v) return;
+  const prev = token; token = v;
+  $('tokenSave').disabled = true; $('tokenSave').textContent = 'Vérification…'; $('tokenErr').classList.add('hide');
+  try{
+    await loadProgram();
+    ls.set(K.token, token);
+    $('tokenInput').value = '';
+    goHome();
+  }catch(e){
+    token = prev;
+    $('tokenErr').textContent = e.message + (e.status===401||e.status===403 ? ' — token invalide ou sans accès à la base.' : '');
+    $('tokenErr').classList.remove('hide');
+  }finally{
+    $('tokenSave').disabled = false; $('tokenSave').textContent = 'Connecter';
+  }
+};
+
+/* ---------- écran HOME ---------- */
+function paintNet(){
+  const on = navigator.onLine;
+  $('netDot').className = 'dot' + (on && !queue.length ? '' : ' off');
+}
+function renderHome(){
+  const list = (program && program[day]) || [];
+  const total = list.reduce((n,ex)=>n+ex.sets.length,0);
+  $('dayLabel').textContent = day;
+  $('homeSub').textContent = list.length
+    ? list.length+' exercices · '+total+' séries'+(queue.length?' · '+queue.length+' à synchroniser':'')
+    : 'Aucun exercice pour ce jour';
+  $('exList').innerHTML = list.map(ex=>{
+    const w = ex.sets.map(s=>s.weight);
+    const wTxt = w.every(x=>x===0) ? 'poids du corps' : (Math.min(...w)===Math.max(...w) ? w[0]+' kg' : Math.min(...w)+'–'+Math.max(...w)+' kg');
+    const reps = [...new Set(ex.sets.map(s=>s.reps))].join(' / ');
+    return '<div class="ex"><div class="ex-name">'+esc(ex.name)+'</div>'+
+           '<div class="ex-meta">'+ex.sets.length+' × '+esc(reps)+' reps · '+wTxt+'</div>'+
+           (ex.cue ? '<div class="cue">'+esc(ex.cue)+'</div>' : '')+'</div>';
+  }).join('') || '<div class="ex-meta">Rien à afficher.</div>';
+  $('startBtn').disabled = !list.length;
+  $('startBtn').textContent = session ? 'Reprendre la séance' : 'Démarrer la séance';
+  paintNet();
+}
+function esc(s){ return String(s).replace(/[&<>"]/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+
+function goHome(){ show('home'); renderHome(); }
+
+$('switchDay').onclick = () => { day = day==='A'?'B':'A'; ls.set(K.day, day); renderHome(); };
+$('reloadBtn').onclick = async () => {
+  $('reloadBtn').disabled = true; $('reloadBtn').textContent='Chargement…';
+  try{ await loadProgram(); renderHome(); toast('Programme à jour'); $('homeErr').classList.add('hide'); }
+  catch(e){ $('homeErr').textContent = e.message; $('homeErr').classList.remove('hide'); }
+  finally{ $('reloadBtn').disabled=false; $('reloadBtn').textContent='Recharger le programme'; }
+};
+$('logoutBtn').onclick = () => {
+  if(!confirm('Oublier le token sur cet appareil ?')) return;
+  token=null; ls.del(K.token); show('token');
+};
+
+/* ---------- séance LIVE ---------- */
+$('startBtn').onclick = () => {
+  if(!session) session = { day, start: Date.now(), sets: [], ei:0, si:0 };
+  ls.set(K.sess, session);
+  show('live'); renderLive(); startClock();
+};
+
+function plan(){ return (program && program[session.day]) || []; }
+function curEx(){ return plan()[session.ei]; }
+function curSet(){ const e=curEx(); return e && e.sets[session.si]; }
+
+function renderLive(){
+  const ex = curEx(), st = curSet();
+  if(!ex || !st){ return endSession(); }
+  const total = plan().reduce((n,e)=>n+e.sets.length,0);
+
+  $('liveEx').textContent   = ex.name;
+  $('liveMeta').textContent = 'Exercice '+(session.ei+1)+'/'+plan().length+' · Série '+(session.si+1)+'/'+ex.sets.length;
+  $('liveTarget').textContent = st.reps + (st.reps==='Max' ? '' : ' reps');
+  $('liveSugg').textContent   = st.weight ? st.weight+' kg' : 'PdC';
+  $('liveCue').textContent    = ex.cue || '';
+  $('liveProg').style.width   = Math.round(session.sets.length/total*100)+'%';
+
+  // le programme donne un poids par série (wave loading) → on préremplit toujours la suggestion
+  $('inWeight').value = st.weight;
+  $('inReps').value   = firstTarget(st.reps);
+  setRpe(8);
+
+  const done = session.sets.filter(s=>s.ex===ex.name);
+  $('histCard').classList.toggle('hide', !done.length);
+  $('histList').innerHTML = done.map(s =>
+    '<div class="hist"><span>Série '+s.set+'</span><span><b>'+s.weight+' kg × '+s.reps+'</b> · RPE '+s.rpe+'</span></div>').join('');
+}
+function firstTarget(r){ const m = String(r).match(/\d+/); return m ? Number(m[0]) : 10; }
+function setRpe(v){ $('inRpe').value=v; $('rpeVal').textContent=v; $('rpeTxt').textContent=RPE_TXT[v]||''; }
+$('inRpe').oninput = e => setRpe(Number(e.target.value));
+
+document.querySelectorAll('[data-step]').forEach(b=>{
+  b.onclick = () => {
+    const el = b.dataset.step==='weight' ? $('inWeight') : $('inReps');
+    const v  = Math.max(0, (Number(el.value)||0) + Number(b.dataset.d));
+    el.value = Math.round(v*10)/10; buzz(8);
+  };
+});
+
+function startClock(){
+  clearInterval(clockId);
+  const tick = () => { if(session) $('liveClock').textContent = mmss((Date.now()-session.start)/1000); };
+  tick(); clockId = setInterval(tick, 1000);
+}
+
+$('logBtn').onclick = async () => {
+  const ex = curEx(), st = curSet(); if(!ex||!st) return;
+  const entry = {
+    ex: ex.name, set: st.set,
+    weight: Number($('inWeight').value)||0,
+    reps:   Number($('inReps').value)||0,
+    rpe:    Number($('inRpe').value)||8
+  };
+  const mins = Math.max(1, Math.round((Date.now()-session.start)/60000));
+  session.sets.push(entry);
+
+  // avance d'une série (ou d'un exercice)
+  if(session.si+1 < ex.sets.length){ session.si++; }
+  else { session.ei++; session.si = 0; }
+  ls.set(K.sess, session);
+
+  $('logBtn').disabled = true;
+  const rec = {};
+  rec[CFG.S.date]=new Date().toISOString(); rec[CFG.S.day]=session.day; rec[CFG.S.ex]=entry.ex;
+  rec[CFG.S.set]=entry.set; rec[CFG.S.weight]=entry.weight; rec[CFG.S.reps]=entry.reps;
+  rec[CFG.S.rpe]=entry.rpe; rec[CFG.S.dur]=mins;
+  await pushSet(rec);
+  $('logBtn').disabled = false;
+  buzz([18,60,18]);
+
+  if(session.ei >= plan().length){ return endSession(); }
+  renderLive();
+  startRest(st.rest);
+};
+
+/* ---------- timer de repos ---------- */
+function startRest(sec){
+  const ex = curEx(), st = curSet();
+  $('timerNext').innerHTML = ex ? 'Ensuite · <b>'+esc(ex.name)+'</b> — série '+(session.si+1)+' · '+esc(String(st.reps))+' reps @ '+(st.weight?st.weight+' kg':'PdC') : '';
+  $('timer').classList.remove('hide');
+  let end = Date.now() + sec*1000;
+  const paint = () => {
+    const left = (end - Date.now())/1000;
+    $('timerCount').textContent = mmss(left);
+    if(left <= 0){ stopRest(); beep(); buzz([120,80,120]); }
+  };
+  clearInterval(restId); paint(); restId = setInterval(paint, 250);
+  $('addRest').onclick = () => { end += 30000; paint(); };
+}
+function stopRest(){ clearInterval(restId); restId=null; $('timer').classList.add('hide'); }
+$('skipRest').onclick = stopRest;
+
+/* ---------- fin de séance ---------- */
+$('endBtn').onclick = () => {
+  if(session && session.sets.length && !confirm('Terminer la séance maintenant ?')) return;
+  endSession();
+};
+async function endSession(){
+  stopRest(); clearInterval(clockId);
+  const s = session || { start: Date.now(), sets: [], day };
+  const mins = Math.max(1, Math.round((Date.now()-s.start)/60000));
+  const vol  = s.sets.reduce((n,x)=>n + x.weight*x.reps, 0);
+
+  $('sumDur').textContent  = mins;
+  $('sumSets').textContent = s.sets.length;
+  $('sumVol').textContent  = Math.round(vol);
+
+  day = (s.day==='A') ? 'B' : 'A';           // alternance auto A ⇄ B
+  ls.set(K.day, day);
+  $('sumNext').textContent = day;
+
+  session = null; ls.del(K.sess);
+  await flushQueue();
+  $('sumSync').textContent = queue.length
+    ? queue.length+' série(s) en attente — elles partiront dès le retour du réseau.'
+    : 'Toutes les séries sont synchronisées.';
+  show('summary');
+}
+$('doneBtn').onclick = goHome;
+
+/* ---------- démarrage ---------- */
+window.addEventListener('online',  ()=>{ flushQueue(); paintNet(); });
+window.addEventListener('offline', paintNet);
+
+(async function init(){
+  if(!token){ show('token'); return; }
+  goHome();
+  flushQueue();
+  try{ await loadProgram(); }                       // toujours re-fetch : poids à jour sans réinstaller
+  catch(e){
+    if(e.status===401 || e.status===403){ token=null; ls.del(K.token); return show('token'); }
+    if(!program){ $('homeErr').textContent = e.message; $('homeErr').classList.remove('hide'); }
+    else toast('Programme hors ligne (cache local)');
+  }
+  if(session && session.day && program && program[session.day]){   // reprise après fermeture de l'app
+    show('live'); renderLive(); startClock();
+  } else { renderHome(); }
+})();
+
+if('serviceWorker' in navigator){
+  window.addEventListener('load', () => navigator.serviceWorker.register('./service-worker.js').catch(()=>{}));
+}
+</script>
+</body>
+</html>
