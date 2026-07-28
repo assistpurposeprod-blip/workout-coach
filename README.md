@@ -26,12 +26,43 @@ Base `appOkpaNdhmmEVcwp`.
   repli automatique sur l'ordre alphabétique du champ `ID`.
 - Le jour A/B alterne automatiquement à la fin de chaque séance.
 
+## Cartes mentales pendant les repos
+
+Au démarrage d'une séance, un écran propose les thèmes actifs, plus `🎲 Mix` (toutes
+les cartes mélangées) et `Sans cartes`. Le choix vaut pour toute la séance et le dernier
+choix est présélectionné la fois suivante. Pendant chaque repos, une carte s'affiche
+sous le timer : accroche, dépliage de la version longue, consigne, et vote 👍/👎.
+
+| Table | ID | Rôle |
+|---|---|---|
+| Mental Card Themes | `tbl41kzJ4QeYh5e1X` | Thèmes proposés (seuls les `Actif` sont chargés) |
+| Mental Cards | `tblxM1XvHLHioVXHB` | Cartes (seules les `Publiée` sont chargées) |
+| Mental Card Feedback | `tblnCGMYCfsRxyend` | Votes et ouvertures de version longue |
+
+- **Affichage passif.** Les cartes ne touchent ni aux durées de repos, ni au déclenchement,
+  ni à la fin du repos, ni à l'enchaînement des exercices. `▾ Creuser le sujet · +40 s de lecture`
+  indique un temps de lecture — il n'ajoute **rien** au timer. Seul le bouton `+30 s` rallonge
+  réellement le repos.
+- **Jamais un prérequis.** Si Airtable est injoignable et qu'aucun cache n'existe, l'écran de
+  choix est sauté et la séance se déroule normalement, sans cartes.
+- **Un record de feedback par carte réellement utilisée** (vote ou version longue ouverte),
+  envoyé en file d'attente séparée de celle des séries. Un échec d'envoi n'affiche jamais
+  d'erreur pendant la séance.
+- L'ordre suit le champ `Ordre` ; une carte déjà vue ne réapparaît pas dans la séance, et
+  quand le thème est épuisé la liste reboucle.
+- Le texte des cartes accepte `**gras**`, `*italique*` et des paragraphes séparés par une
+  ligne vide. Il est échappé avant toute mise en forme : aucun contenu Airtable n'est injecté
+  en HTML brut.
+
 ## Hors ligne
 
 Le service worker met les fichiers statiques en cache (`cache-first`) et laisse toujours passer
 les appels Airtable par le réseau (`network-first`). Une série loggée sans réseau est mise en
 file d'attente dans `localStorage` et repart automatiquement au retour de la connexion —
 l'écran de fin indique combien de séries restent à synchroniser.
+
+Thèmes et cartes sont mis en cache au même endroit : sans réseau, la séance tourne sur le
+dernier contenu connu.
 
 Une séance interrompue (app fermée, téléphone verrouillé) est reprise à la série exacte
 au redémarrage.
