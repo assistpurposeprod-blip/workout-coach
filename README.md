@@ -36,6 +36,19 @@ l'écran de fin indique combien de séries restent à synchroniser.
 Une séance interrompue (app fermée, téléphone verrouillé) est reprise à la série exacte
 au redémarrage.
 
+## Terminer ou supprimer une séance
+
+**Terminer la séance** propose trois issues :
+
+- **Terminer et garder** — résumé de la séance, le jour bascule A ⇄ B.
+- **Supprimer la séance** — les séries déjà envoyées sont effacées d'Airtable (l'app retient
+  l'ID de chaque ligne créée), celles restées en file d'attente sont abandonnées sans être envoyées.
+  Le jour A/B **n'avance pas** : la séance est considérée comme n'ayant pas eu lieu.
+  Une confirmation est demandée, et l'action est définitive.
+- **Continuer la séance** — retour à la série en cours, rien n'est touché.
+
+Une séance sans aucune série loggée est simplement abandonnée : ni résumé, ni bascule du jour.
+
 ## Sécurité
 
 Aucun secret n'est présent dans ce dépôt. Le token vit uniquement sur l'appareil.
