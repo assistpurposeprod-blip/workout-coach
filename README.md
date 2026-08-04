@@ -45,8 +45,17 @@ Dans tous les cas, un **filtre final par field ID** est appliqué avant affichag
 renvoyé Airtable, une ligne `Archive` ou `Complétée` ne peut pas se retrouver dans la séance.
 S'il ne reste rien, l'app affiche une erreur explicite plutôt que de servir une séance périmée.
 
-L'app ne modifie **jamais** le `Status` elle-même. Après une séance, la même reste affichée
-jusqu'à ce que la tâche planifiée bascule les lignes.
+### Rotation du Status
+
+À la fin d'une séance **gardée**, l'app fait tourner le `Status` : les lignes de la séance
+faite passent en `Complétée`, celles de la suivante en `Prochaine`. La suivante est déterminée
+par ordre alphabétique des valeurs de `Day` présentes, en bouclant (`A → B → A`) — un jour `C`
+s'insérerait donc tout seul.
+
+- **Supprimer** une séance ne fait rien tourner : elle n'a pas eu lieu.
+- Si la bascule échoue (réseau coupé), elle est notée en local et **retentée** à l'ouverture
+  suivante et au retour de la connexion. Aucune erreur n'est affichée pendant la séance.
+- Une automatisation Airtable sert de filet pour les séances qui ne passent pas par l'app.
 
 ## Cartes mentales pendant les repos
 
