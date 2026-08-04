@@ -55,7 +55,11 @@ s'insérerait donc tout seul.
 - **Supprimer** une séance ne fait rien tourner : elle n'a pas eu lieu.
 - Si la bascule échoue (réseau coupé), elle est notée en local et **retentée** à l'ouverture
   suivante et au retour de la connexion. Aucune erreur n'est affichée pendant la séance.
-- Une automatisation Airtable sert de filet pour les séances qui ne passent pas par l'app.
+- Un filet côté Airtable rattrape les séances qui ne passent pas par l'app :
+  voir `airtable-automation.js`, à coller dans une action « Run script » déclenchée
+  chaque soir. Même règle de rotation que l'app, et idempotent — les deux ne peuvent
+  pas se contredire. Ce script ne peut pas être créé par l'API : il faut le coller
+  une fois dans l'interface Airtable.
 
 ## Cartes mentales pendant les repos
 
