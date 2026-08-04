@@ -24,7 +24,29 @@ Base `appOkpaNdhmmEVcwp`.
 - L'ordre des exercices suit la **Grid view** (`viwRJ3368TGg7ahmI`) de Weekly Program.
   Réordonner les lignes dans cette vue réordonne la séance. Si la vue est supprimée,
   repli automatique sur l'ordre alphabétique du champ `ID`.
-- Le jour A/B alterne automatiquement à la fin de chaque séance.
+
+## Next Workout
+
+L'app n'affiche qu'**une** séance : celle dont les lignes portent `Status = Prochaine`
+(champ `fldFFlryJML8vEMu2`, options `Prochaine` / `Complétée` / `Archive`). Il n'y a plus
+de sélecteur A ⇄ B ni de bascule automatique en fin de séance — **c'est Airtable qui décide**
+de la séance suivante, via des tâches planifiées qui font tourner le `Status`.
+
+Le jour affiché (`Full Body A • W32`) vient du champ `Day` du premier record chargé, et le
+numéro de semaine ISO est calculé côté app pour situer le cycle de wave loading.
+
+Le chargement suit trois étages, du plus rapide au plus sûr :
+
+1. `filterByFormula={Status} = 'Prochaine'` sur la Grid view — le cas normal.
+2. Si la formule ne renvoie rien (colonne `Status` renommée), l'app recharge tout.
+3. Si la vue ou la formule est invalide (404/422), l'app recharge tout et trie par `ID`.
+
+Dans tous les cas, un **filtre final par field ID** est appliqué avant affichage : quoi qu'ait
+renvoyé Airtable, une ligne `Archive` ou `Complétée` ne peut pas se retrouver dans la séance.
+S'il ne reste rien, l'app affiche une erreur explicite plutôt que de servir une séance périmée.
+
+L'app ne modifie **jamais** le `Status` elle-même. Après une séance, la même reste affichée
+jusqu'à ce que la tâche planifiée bascule les lignes.
 
 ## Cartes mentales pendant les repos
 

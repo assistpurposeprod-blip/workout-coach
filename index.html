@@ -166,10 +166,9 @@
   <section id="view-home" class="hide">
     <div class="head">
       <div>
-        <h1>Full Body <span id="dayLabel">A</span></h1>
+        <h1>🔥 <span id="dayLabel">Prochaine séance</span></h1>
         <div class="sub"><span class="dot" id="netDot"></span><span id="homeSub">Chargement…</span></div>
       </div>
-      <button class="pill" id="switchDay">A ⇄ B</button>
     </div>
 
     <div class="card" id="exList"></div>
@@ -258,8 +257,8 @@
       </div>
     </div>
     <div class="card">
-      <h2>Prochaine séance</h2>
-      <div class="ex-name">Full Body <span id="sumNext">B</span></div>
+      <h2>Séance</h2>
+      <div class="ex-name" id="sumNext">Séance terminée</div>
       <div class="ex-meta" id="sumSync">Toutes les séries sont synchronisées.</div>
     </div>
     <button class="btn-primary" id="doneBtn">Retour à l'accueil</button>
@@ -314,7 +313,8 @@ const CFG = {
   sessTbl:  'tbluItqBVLzslnKv2',   // Workout Sessions
   // Field IDs : robustes aux renommages de colonnes
   P: { id:'fldQqhTt7Dyw9FaKI', day:'fldcf92mRhcoQkBBv', ex:'fldiRagP8bNVGhAwv', set:'fldrKQwhdVitfsCFn',
-       weight:'fldjgNWw6WlaoPVcw', reps:'fldOr17RCeUXTqM9a', rest:'fldbJRSVzFhtWod1D', cue:'fldeAZirP6rjUPc6x' },
+       weight:'fldjgNWw6WlaoPVcw', reps:'fldOr17RCeUXTqM9a', rest:'fldbJRSVzFhtWod1D', cue:'fldeAZirP6rjUPc6x',
+       status:'fldFFlryJML8vEMu2' },
   S: { date:'fldRQqdgy2se6AiQK', day:'fldkzTbjsQ9rGy0bX', ex:'fld0LKquP3YzEfuL3', set:'fldZRKRGxZMl92MQE',
        weight:'fldX2eEul7XxmC0ld', reps:'fldcmiB0wn49ZuDKL', rpe:'fld3wzWs6vdHKf9q8', dur:'fldCGNzHCQuTRupUL' },
   // --- cartes mentales ---
@@ -328,7 +328,7 @@ const CFG = {
        ouverte:'flda6cdrX7afmRZIq', theme:'fldqYDBYs3qjMloEA', testeur:'fldHl4o7Ap7xBIqL6' },
   testeur: 'Quentin'
 };
-const K = { token:'wc_token', day:'wc_day', prog:'wc_program', sess:'wc_session', queue:'wc_queue',
+const K = { token:'wc_token', prog:'wc_program', sess:'wc_session', queue:'wc_queue',
             cards:'wc_cards', theme:'wc_theme', fbq:'wc_fbqueue' };
 const RPE_TXT = {1:' très facile',2:' très facile',3:' facile',4:' facile',5:' modéré',6:' modéré',
                  7:' soutenu',8:' cible ✓',9:' cible ✓',10:' échec — trop lourd'};
@@ -339,8 +339,10 @@ const ls = { get:(k,d)=>{ try{ const v=localStorage.getItem(k); return v===null?
              del:k=>{ try{ localStorage.removeItem(k); }catch(e){} } };
 
 let token   = ls.get(K.token, null);
-let program = ls.get(K.prog, null);      // { A:[ex], B:[ex] }
-let day     = ls.get(K.day, 'A');
+try{ localStorage.removeItem('wc_day'); }catch(e){}   // vestige du système A/B
+const cached   = ls.get(K.prog, null);        // { exercises:[ex], day:'A'|'B' }
+let nextWorkout    = (cached && cached.exercises) || null;   // LA séance à faire, désignée par Airtable
+let nextWorkoutDay = (cached && cached.day) || '';
 let session = ls.get(K.sess, null);      // { id, day, start, sets:[], recs:[], ei, si }
 let queue   = ls.get(K.queue, []);       // séries non synchronisées : { sid, fields }
 if(session){ session.id = session.id || ('s'+session.start); session.recs = session.recs || []; }
@@ -385,22 +387,29 @@ async function at(path, opts){
 
 /* Charge le Weekly Program et le regroupe par exercice, dans l'ordre de la vue */
 async function loadProgram(){
+  const base = CFG.progTbl+'?pageSize=100&returnFieldsByFieldId=true&view='+CFG.progView;
+  const filtre = '&filterByFormula='+encodeURIComponent("{Status} = 'Prochaine'");
   let recs = [];
   try{
-    recs = (await at(CFG.progTbl+'?pageSize=100&returnFieldsByFieldId=true&view='+CFG.progView)).records;
+    recs = (await at(base + filtre)).records;
+    // formule inopérante (colonne Status renommée) → on récupère tout, le filtre client tranchera
+    if(!recs.length) recs = (await at(base)).records;
   }catch(e){
-    if(e.status===404 || e.status===422){ // vue renommée/supprimée → repli sur l'ordre des IDs
+    if(e.status===404 || e.status===422){          // vue ou formule invalide → on récupère tout et on trie
       recs = (await at(CFG.progTbl+'?pageSize=100&returnFieldsByFieldId=true')).records;
       recs.sort((a,b)=> String(a.fields[CFG.P.id]||'').localeCompare(String(b.fields[CFG.P.id]||'')));
     } else throw e;
   }
-  const out = { A:[], B:[] };
-  recs.forEach(r=>{
-    const f = r.fields, d = f[CFG.P.day];
-    if(d!=='A' && d!=='B') return;
-    const name = f[CFG.P.ex]; if(!name) return;
-    let ex = out[d].find(x=>x.name===name);
-    if(!ex){ ex = { name, cue: f[CFG.P.cue]||'', sets:[] }; out[d].push(ex); }
+  // Garde-fou final, par field ID : quoi qu'ait renvoyé Airtable, jamais une séance archivée.
+  // filterByFormula n'est qu'une optimisation ; c'est ce filtre qui fait foi.
+  recs = onlyProchaine(recs);
+  if(!recs.length) throw new Error('Aucune séance « Prochaine » dans Weekly Program');
+
+  const exercises = [];
+  recs.forEach(r => {
+    const f = r.fields, name = f[CFG.P.ex]; if(!name) return;
+    let ex = exercises.find(x => x.name===name);
+    if(!ex){ ex = { name, cue: f[CFG.P.cue]||'', sets:[] }; exercises.push(ex); }
     ex.sets.push({
       set:    Number(f[CFG.P.set]) || ex.sets.length+1,
       weight: Number(f[CFG.P.weight]) || 0,
@@ -408,11 +417,16 @@ async function loadProgram(){
       rest:   Number(f[CFG.P.rest]) || 90
     });
   });
-  Object.values(out).forEach(list => list.forEach(ex => ex.sets.sort((a,b)=>a.set-b.set)));
-  if(!out.A.length && !out.B.length) throw new Error('Weekly Program vide');
-  program = out; ls.set(K.prog, program);
-  return program;
+  exercises.forEach(ex => ex.sets.sort((a,b)=>a.set-b.set));
+  if(!exercises.length) throw new Error('Weekly Program vide');
+
+  nextWorkout    = exercises;
+  nextWorkoutDay = recs[0].fields[CFG.P.day] || '';    // le jour vient d'Airtable, l'app ne le décide plus
+  ls.set(K.prog, { exercises: nextWorkout, day: nextWorkoutDay });
+  return nextWorkout;
 }
+/* Repli côté client, par field ID : insensible au renommage de la colonne */
+function onlyProchaine(recs){ return recs.filter(r => r.fields[CFG.P.status] === 'Prochaine'); }
 
 /* Retient l'ID Airtable d'une série pour pouvoir la supprimer plus tard */
 function trackRec(sid, id){
@@ -632,13 +646,19 @@ function paintNet(){
   const on = navigator.onLine;
   $('netDot').className = 'dot' + (on && !queue.length ? '' : ' off');
 }
+/* Numéro de semaine ISO — repère le cycle de wave loading (4 semaines) */
+function isoWeek(d){
+  const t = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
+  t.setUTCDate(t.getUTCDate() + 4 - (t.getUTCDay() || 7));
+  return Math.ceil(((t - new Date(Date.UTC(t.getUTCFullYear(),0,1))) / 86400000 + 1) / 7);
+}
 function renderHome(){
-  const list = (program && program[day]) || [];
+  const list = nextWorkout || [];
   const total = list.reduce((n,ex)=>n+ex.sets.length,0);
-  $('dayLabel').textContent = day;
+  $('dayLabel').textContent = (nextWorkoutDay ? 'Full Body '+nextWorkoutDay+' ' : '') + '• W'+isoWeek(new Date());
   $('homeSub').textContent = list.length
     ? list.length+' exercices · '+total+' séries'+(queue.length?' · '+queue.length+' à synchroniser':'')
-    : 'Aucun exercice pour ce jour';
+    : 'Aucune séance « Prochaine » dans Airtable';
   $('exList').innerHTML = list.map(ex=>{
     const w = ex.sets.map(s=>s.weight);
     const wTxt = w.every(x=>x===0) ? 'poids du corps' : (Math.min(...w)===Math.max(...w) ? w[0]+' kg' : Math.min(...w)+'–'+Math.max(...w)+' kg');
@@ -655,7 +675,6 @@ function esc(s){ return String(s).replace(/[&<>"]/g, c=>({'&':'&amp;','<':'&lt;'
 
 function goHome(){ show('home'); renderHome(); }
 
-$('switchDay').onclick = () => { day = day==='A'?'B':'A'; ls.set(K.day, day); renderHome(); };
 $('reloadBtn').onclick = async () => {
   $('reloadBtn').disabled = true; $('reloadBtn').textContent='Chargement…';
   try{ await loadProgram(); renderHome(); toast('Programme à jour'); $('homeErr').classList.add('hide'); }
@@ -674,13 +693,13 @@ $('startBtn').onclick = () => {
   beginSession(OFF);                                                 // cartes indisponibles : on démarre sans
 };
 function beginSession(themeId){
-  session = { id:'s'+Date.now(), day, start: Date.now(), sets: [], recs: [], ei:0, si:0,
+  session = { id:'s'+Date.now(), day: nextWorkoutDay, start: Date.now(), sets: [], recs: [], ei:0, si:0,
               mcTheme: themeId || OFF, mcQueue: buildCardQueue(themeId), mcPos: 0 };
   ls.set(K.sess, session);
   show('live'); renderLive(); startClock();
 }
 
-function plan(){ return (program && program[session.day]) || []; }
+function plan(){ return nextWorkout || []; }
 function curEx(){ return plan()[session.ei]; }
 function curSet(){ const e=curEx(); return e && e.sets[session.si]; }
 
@@ -818,17 +837,15 @@ async function endSession(){
   stopRest(); clearInterval(clockId);
   const s = session;
   if(!s){ return goHome(); }
-  if(!s.sets.length){ discardSession(); return goHome(); }   // séance vide : le jour n'avance pas
+  if(!s.sets.length){ discardSession(); return goHome(); }   // séance vide : rien à résumer
   const mins = Math.max(1, Math.round((Date.now()-s.start)/60000));
   const vol  = s.sets.reduce((n,x)=>n + x.weight*x.reps, 0);
 
   $('sumDur').textContent  = mins;
   $('sumSets').textContent = s.sets.length;
   $('sumVol').textContent  = Math.round(vol);
-
-  day = (s.day==='A') ? 'B' : 'A';           // alternance auto A ⇄ B
-  ls.set(K.day, day);
-  $('sumNext').textContent = day;
+  // l'app ne choisit plus la séance suivante : c'est Airtable, via le champ Status
+  $('sumNext').textContent = s.day ? 'Full Body '+s.day+' terminée' : 'Séance terminée';
 
   session = null; ls.del(K.sess);
   await flushQueue();
@@ -851,10 +868,10 @@ window.addEventListener('offline', paintNet);
   try{ await loadProgram(); }                       // toujours re-fetch : poids à jour sans réinstaller
   catch(e){
     if(e.status===401 || e.status===403){ token=null; ls.del(K.token); return show('token'); }
-    if(!program){ $('homeErr').textContent = e.message; $('homeErr').classList.remove('hide'); }
+    if(!nextWorkout){ $('homeErr').textContent = e.message; $('homeErr').classList.remove('hide'); }
     else toast('Programme hors ligne (cache local)');
   }
-  if(session && session.day && program && program[session.day]){   // reprise après fermeture de l'app
+  if(session && nextWorkout && nextWorkout.length){   // reprise après fermeture de l'app
     show('live'); renderLive(); startClock();
   } else { renderHome(); }
 })();
