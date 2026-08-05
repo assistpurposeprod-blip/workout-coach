@@ -329,7 +329,7 @@ const CFG = {
   testeur: 'Quentin'
 };
 const K = { token:'wc_token', prog:'wc_program', sess:'wc_session', queue:'wc_queue',
-            cards:'wc_cards', theme:'wc_theme', fbq:'wc_fbqueue', rotate:'wc_rotate' };
+            cards:'wc_cards', theme:'wc_theme', fbq:'wc_fbqueue' };
 const RPE_TXT = {1:' très facile',2:' très facile',3:' facile',4:' facile',5:' modéré',6:' modéré',
                  7:' soutenu',8:' cible ✓',9:' cible ✓',10:' échec — trop lourd'};
 
@@ -428,42 +428,9 @@ async function loadProgram(){
 /* Repli côté client, par field ID : insensible au renommage de la colonne */
 function onlyProchaine(recs){ return recs.filter(r => r.fields[CFG.P.status] === 'Prochaine'); }
 
-/* ---------- rotation du Status en fin de séance ----------
-   La séance faite passe en « Complétée », la suivante en « Prochaine ».
-   Rotation alphabétique sur les valeurs de Day présentes (A → B → A),
-   donc ça marche aussi si un jour C apparaît. Une automatisation Airtable
-   sert de filet si la séance n'est pas passée par l'app.               */
-async function rotateProgram(doneDay){
-  if(!doneDay) return;
-  const all  = (await at(CFG.progTbl+'?pageSize=100&returnFieldsByFieldId=true')).records;
-  const days = [...new Set(all.map(r => r.fields[CFG.P.day]).filter(Boolean))].sort();
-  if(!days.length) return;
-  const next = days[(days.indexOf(doneDay) + 1) % days.length];   // un seul jour → next === doneDay
-  const maj = all
-    .filter(r => r.fields[CFG.P.day]===doneDay || r.fields[CFG.P.day]===next)
-    .map(r => {
-      const f = {};
-      f[CFG.P.status] = (r.fields[CFG.P.day]===doneDay && next!==doneDay) ? 'Complétée' : 'Prochaine';
-      return { id: r.id, fields: f };
-    });
-  for(let i=0;i<maj.length;i+=10){
-    await at(CFG.progTbl, { method:'PATCH', body: JSON.stringify({ records: maj.slice(i,i+10), typecast:true }) });
-  }
-}
-
-/* Rejouable : la bascule est notée en local et retentée tant qu'elle n'a pas abouti */
-async function tryRotate(){
-  const done = ls.get(K.rotate, null);
-  if(!done || !token) return;
-  try{
-    await rotateProgram(done);
-    ls.del(K.rotate);
-    await loadProgram();
-    renderHome();
-    if(!$('view-summary').classList.contains('hide') && nextWorkoutDay)
-      $('sumNext').textContent = 'Full Body '+done+' terminée · prochaine : Full Body '+nextWorkoutDay;
-  }catch(e){ /* silencieux : retenté à l'ouverture suivante ou au retour du réseau */ }
-}
+/* L'app N'ÉCRIT JAMAIS dans Weekly Program : elle affiche ce qu'Airtable contient.
+   Poids, reps, repos, séries, séance désignée — tout vient de la table, et un
+   changement dans Airtable se répercute à la prochaine ouverture, sans redéploiement. */
 
 /* Retient l'ID Airtable d'une série pour pouvoir la supprimer plus tard */
 function trackRec(sid, id){
@@ -884,18 +851,16 @@ async function endSession(){
   $('sumNext').textContent = s.day ? 'Full Body '+s.day+' terminée' : 'Séance terminée';
 
   session = null; ls.del(K.sess);
-  if(s.day) ls.set(K.rotate, s.day);        // à faire tourner : Complétée + promotion de la suivante
   await flushQueue();
   $('sumSync').textContent = queue.length
     ? queue.length+' série(s) en attente — elles partiront dès le retour du réseau.'
     : 'Toutes les séries sont synchronisées.';
   show('summary');
-  tryRotate();                              // en arrière-plan : n'empêche pas d'afficher le résumé
 }
 $('doneBtn').onclick = goHome;
 
 /* ---------- démarrage ---------- */
-window.addEventListener('online',  ()=>{ flushQueue(); flushFb(); tryRotate(); paintNet(); });
+window.addEventListener('online',  ()=>{ flushQueue(); flushFb(); paintNet(); });
 window.addEventListener('offline', paintNet);
 
 (async function init(){
@@ -903,7 +868,6 @@ window.addEventListener('offline', paintNet);
   goHome();
   flushQueue(); flushFb();
   loadCards().catch(()=>{});                        // best-effort, jamais bloquant : cache sinon rien
-  await tryRotate();                                // bascule en attente (séance finie hors ligne) → avant l'affichage
   try{ await loadProgram(); }                       // toujours re-fetch : poids à jour sans réinstaller
   catch(e){
     if(e.status===401 || e.status===403){ token=null; ls.del(K.token); return show('token'); }
