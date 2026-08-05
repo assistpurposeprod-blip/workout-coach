@@ -329,7 +329,7 @@ const CFG = {
   testeur: 'Quentin'
 };
 const K = { token:'wc_token', prog:'wc_program', sess:'wc_session', queue:'wc_queue',
-            cards:'wc_cards', theme:'wc_theme', fbq:'wc_fbqueue' };
+            cards:'wc_cards', theme:'wc_theme', fbq:'wc_fbqueue', seen:'wc_mcseen' };
 const RPE_TXT = {1:' très facile',2:' très facile',3:' facile',4:' facile',5:' modéré',6:' modéré',
                  7:' soutenu',8:' cible ✓',9:' cible ✓',10:' échec — trop lourd'};
 
@@ -485,6 +485,7 @@ async function flushQueue(){
 const MIX = '__mix', OFF = '__off';
 let mcData  = ls.get(K.cards, null);   // { themes:[], cards:[], at }
 let fbQueue = ls.get(K.fbq, []);       // feedback non synchronisé
+let mcSeen  = ls.get(K.seen, {});      // { themeId: [cartes déjà vues] } — persiste entre séances
 let mcPend  = null;                    // interaction en cours sur la carte affichée
 
 function okColor(v){ v = String(v||'').trim(); return /^#[0-9a-f]{3}([0-9a-f]{3})?$/i.test(v) ? v : null; }
@@ -542,12 +543,26 @@ function renderThemes(){
     b.onclick = () => { ls.set(K.theme, b.dataset.id); beginSession(b.dataset.id); });
 }
 
-/* Ordre de passage des cartes pour la séance : séquentiel par Ordre, mélangé pour Mix */
+/* Ordre de passage des cartes : séquentiel par Ordre, mélangé pour Mix.
+   Les cartes déjà vues sont mémorisées PAR THÈME et survivent à la séance :
+   on reprend là où on s'était arrêté au lieu de repartir du début. */
 function buildCardQueue(themeId){
   if(!themeId || themeId===OFF || !mcReady()) return [];
   const pool = themeId===MIX ? mcData.cards.slice() : mcData.cards.filter(c => c.theme===themeId);
-  if(themeId===MIX) for(let i=pool.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [pool[i],pool[j]]=[pool[j],pool[i]]; }
-  return pool.map(c => c.id);
+  if(!pool.length) return [];
+  const vues = new Set(mcSeen[themeId] || []);
+  let reste = pool.filter(c => !vues.has(c.id));
+  if(!reste.length){                       // tour complet terminé → on repart pour un tour
+    mcSeen[themeId] = []; ls.set(K.seen, mcSeen);
+    reste = pool.slice();
+  }
+  if(themeId===MIX) for(let i=reste.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [reste[i],reste[j]]=[reste[j],reste[i]]; }
+  return reste.map(c => c.id);
+}
+function markSeen(themeId, cardId){
+  const l = mcSeen[themeId] = mcSeen[themeId] || [];
+  if(!l.includes(cardId)) l.push(cardId);
+  ls.set(K.seen, mcSeen);
 }
 
 /* ---------- affichage d'une carte pendant un repos ---------- */
@@ -557,9 +572,15 @@ function mcHide(){
 }
 function mcTake(){
   if(!session || !mcReady()) return null;
-  const q = session.mcQueue || []; if(!q.length) return null;
-  if(session.mcPos >= q.length) session.mcPos = 0;          // thème épuisé : on reboucle
-  const id = q[session.mcPos++]; ls.set(K.sess, session);
+  // file épuisée en cours de séance → on enchaîne sur les cartes pas encore vues
+  if(!session.mcQueue || session.mcPos >= session.mcQueue.length){
+    session.mcQueue = buildCardQueue(session.mcTheme);
+    session.mcPos = 0;
+  }
+  const q = session.mcQueue; if(!q.length) return null;
+  const id = q[session.mcPos++];
+  markSeen(session.mcTheme, id);
+  ls.set(K.sess, session);
   return mcData.cards.find(c => c.id===id) || null;
 }
 function mcShowNext(){
