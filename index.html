@@ -314,7 +314,7 @@ const CFG = {
   // Field IDs : robustes aux renommages de colonnes
   P: { id:'fldQqhTt7Dyw9FaKI', day:'fldcf92mRhcoQkBBv', ex:'fldiRagP8bNVGhAwv', set:'fldrKQwhdVitfsCFn',
        weight:'fldjgNWw6WlaoPVcw', reps:'fldOr17RCeUXTqM9a', rest:'fldbJRSVzFhtWod1D', cue:'fldeAZirP6rjUPc6x',
-       status:'fldFFlryJML8vEMu2' },
+       status:'fldFFlryJML8vEMu2', week:'fldFcGTrTrSXipAF0' },
   S: { date:'fldRQqdgy2se6AiQK', day:'fldkzTbjsQ9rGy0bX', ex:'fld0LKquP3YzEfuL3', set:'fldZRKRGxZMl92MQE',
        weight:'fldX2eEul7XxmC0ld', reps:'fldcmiB0wn49ZuDKL', rpe:'fld3wzWs6vdHKf9q8', dur:'fldCGNzHCQuTRupUL' },
   // --- cartes mentales ---
@@ -340,9 +340,10 @@ const ls = { get:(k,d)=>{ try{ const v=localStorage.getItem(k); return v===null?
 
 let token   = ls.get(K.token, null);
 try{ localStorage.removeItem('wc_day'); }catch(e){}   // vestige du système A/B
-const cached   = ls.get(K.prog, null);        // { exercises:[ex], day:'A'|'B' }
-let nextWorkout    = (cached && cached.exercises) || null;   // LA séance à faire, désignée par Airtable
-let nextWorkoutDay = (cached && cached.day) || '';
+const cached   = ls.get(K.prog, null);        // { exercises:[ex], day:'A'|'B', week:1-6 }
+let nextWorkout     = (cached && cached.exercises) || null;  // LA séance à faire, désignée par Airtable
+let nextWorkoutDay  = (cached && cached.day)  || '';
+let nextWorkoutWeek = (cached && cached.week) || null;       // « Semaine du cycle » d'Airtable
 let session = ls.get(K.sess, null);      // { id, day, start, sets:[], recs:[], ei, si }
 let queue   = ls.get(K.queue, []);       // séries non synchronisées : { sid, fields }
 if(session){ session.id = session.id || ('s'+session.start); session.recs = session.recs || []; }
@@ -405,6 +406,11 @@ async function loadProgram(){
   recs = onlyProchaine(recs);
   if(!recs.length) throw new Error('Aucune séance « Prochaine » dans Weekly Program');
 
+  // Airtable peut désigner plusieurs jours « Prochaine » en même temps (A et B).
+  // On ne garde que le premier dans l'ordre de la vue : une séance, jamais un mélange.
+  const jour = recs[0].fields[CFG.P.day] || '';
+  if(jour) recs = recs.filter(r => r.fields[CFG.P.day] === jour);
+
   const exercises = [];
   recs.forEach(r => {
     const f = r.fields, name = f[CFG.P.ex]; if(!name) return;
@@ -420,9 +426,13 @@ async function loadProgram(){
   exercises.forEach(ex => ex.sets.sort((a,b)=>a.set-b.set));
   if(!exercises.length) throw new Error('Weekly Program vide');
 
-  nextWorkout    = exercises;
-  nextWorkoutDay = recs[0].fields[CFG.P.day] || '';    // le jour vient d'Airtable, l'app ne le décide plus
-  ls.set(K.prog, { exercises: nextWorkout, day: nextWorkoutDay });
+  // la semaine du cycle vient d'Airtable, jamais du calendrier ni d'un reste de cache
+  const semaine = recs.map(r => Number(r.fields[CFG.P.week])).find(n => n > 0) || null;
+
+  nextWorkout     = exercises;
+  nextWorkoutDay  = jour;                 // le jour vient d'Airtable, l'app ne le décide pas
+  nextWorkoutWeek = semaine;
+  ls.set(K.prog, { exercises: nextWorkout, day: nextWorkoutDay, week: nextWorkoutWeek });
   return nextWorkout;
 }
 /* Repli côté client, par field ID : insensible au renommage de la colonne */
@@ -650,16 +660,11 @@ function paintNet(){
   const on = navigator.onLine;
   $('netDot').className = 'dot' + (on && !queue.length ? '' : ' off');
 }
-/* Numéro de semaine ISO — repère le cycle de wave loading (4 semaines) */
-function isoWeek(d){
-  const t = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
-  t.setUTCDate(t.getUTCDate() + 4 - (t.getUTCDay() || 7));
-  return Math.ceil(((t - new Date(Date.UTC(t.getUTCFullYear(),0,1))) / 86400000 + 1) / 7);
-}
 function renderHome(){
   const list = nextWorkout || [];
   const total = list.reduce((n,ex)=>n+ex.sets.length,0);
-  $('dayLabel').textContent = (nextWorkoutDay ? 'Full Body '+nextWorkoutDay+' ' : '') + '• W'+isoWeek(new Date());
+  $('dayLabel').textContent = [nextWorkoutDay ? 'Full Body '+nextWorkoutDay : '',
+                               nextWorkoutWeek ? 'W'+nextWorkoutWeek : ''].filter(Boolean).join(' • ');
   $('homeSub').textContent = list.length
     ? list.length+' exercices · '+total+' séries'+(queue.length?' · '+queue.length+' à synchroniser':'')
     : 'Aucune séance « Prochaine » dans Airtable';
