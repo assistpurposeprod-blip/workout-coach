@@ -45,21 +45,25 @@ Dans tous les cas, un **filtre final par field ID** est appliqué avant affichag
 renvoyé Airtable, une ligne `Archive` ou `Complétée` ne peut pas se retrouver dans la séance.
 S'il ne reste rien, l'app affiche une erreur explicite plutôt que de servir une séance périmée.
 
-### Rotation du Status
+### L'app n'écrit jamais dans Weekly Program
 
-À la fin d'une séance **gardée**, l'app fait tourner le `Status` : les lignes de la séance
-faite passent en `Complétée`, celles de la suivante en `Prochaine`. La suivante est déterminée
-par ordre alphabétique des valeurs de `Day` présentes, en bouclant (`A → B → A`) — un jour `C`
-s'insérerait donc tout seul.
+Airtable est la **seule source de vérité**. Séries, reps, poids, temps de repos et séance
+désignée viennent tous de la table : un changement dans Airtable se répercute à la prochaine
+ouverture de l'app, sans redéploiement.
 
-- **Supprimer** une séance ne fait rien tourner : elle n'a pas eu lieu.
-- Si la bascule échoue (réseau coupé), elle est notée en local et **retentée** à l'ouverture
-  suivante et au retour de la connexion. Aucune erreur n'est affichée pendant la séance.
-- Un filet côté Airtable rattrape les séances qui ne passent pas par l'app :
-  voir `airtable-automation.js`, à coller dans une action « Run script » déclenchée
-  chaque soir. Même règle de rotation que l'app, et idempotent — les deux ne peuvent
-  pas se contredire. Ce script ne peut pas être créé par l'API : il faut le coller
-  une fois dans l'interface Airtable.
+L'app n'écrit que dans deux tables : `Workout Sessions` (le journal des séries réalisées)
+et `Mental Card Feedback` (les votes). Elle ne touche **jamais** au `Status`, aux poids
+ni aux repos.
+
+Conséquence : faire tourner le `Status` après une séance est la responsabilité d'Airtable
+— édition manuelle, automatisation, ou tâche planifiée. Sans cela, la même séance reste
+affichée indéfiniment.
+
+### Repos entre séries et entre exercices
+
+Il y a un seul champ `Rest (sec)` par ligne, appliqué **après** la série de cette ligne.
+Le repos de la dernière série d'un exercice est donc, de fait, le temps de transition vers
+l'exercice suivant : pour l'allonger, augmenter cette valeur-là.
 
 ## Cartes mentales pendant les repos
 
@@ -106,14 +110,14 @@ au redémarrage.
 
 **Terminer la séance** propose trois issues :
 
-- **Terminer et garder** — résumé de la séance, le jour bascule A ⇄ B.
+- **Terminer et garder** — résumé de la séance. Le programme ne bouge pas : c'est Airtable qui désigne la suivante.
 - **Supprimer la séance** — les séries déjà envoyées sont effacées d'Airtable (l'app retient
   l'ID de chaque ligne créée), celles restées en file d'attente sont abandonnées sans être envoyées.
-  Le jour A/B **n'avance pas** : la séance est considérée comme n'ayant pas eu lieu.
+  La séance est considérée comme n'ayant pas eu lieu.
   Une confirmation est demandée, et l'action est définitive.
 - **Continuer la séance** — retour à la série en cours, rien n'est touché.
 
-Une séance sans aucune série loggée est simplement abandonnée : ni résumé, ni bascule du jour.
+Une séance sans aucune série loggée est simplement abandonnée, sans résumé.
 
 ## Sécurité
 
