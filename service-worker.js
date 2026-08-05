@@ -1,7 +1,7 @@
 /* Workout Coach — service worker
    · Airtable  : network-first (les poids doivent etre frais)
    · statiques : cache-first, revalides en arriere-plan                */
-const CACHE = 'workout-coach-v2';
+const CACHE = 'workout-coach-v3';
 const CORE  = ['./', './index.html', './manifest.json',
                './icon-192.png', './icon-512.png', './icon-maskable-512.png'];
 
